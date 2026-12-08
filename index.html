@@ -16,6 +16,7 @@
       --warm: #dc2626;
       --cold: #2563eb;
       --row-hover: #f8fafc;
+      --hourly-bg: #f8fafc;
     }
 
     * {
@@ -95,6 +96,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
       gap: 20px;
+      align-items: start;
     }
 
     .card {
@@ -129,23 +131,35 @@
       flex-direction: column;
     }
 
+    .day-wrapper {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .day-wrapper:last-child {
+      border-bottom: none;
+    }
+
     .day-row {
       display: grid;
-      grid-template-columns: 108px 1fr auto auto;
+      grid-template-columns: 102px 1fr auto auto 18px;
       align-items: center;
       gap: 10px;
       padding: 10px 6px;
-      border-bottom: 1px solid var(--border);
       font-size: 0.92rem;
-    }
-
-    .day-row:last-child {
-      border-bottom: none;
+      cursor: pointer;
+      user-select: none;
+      border-radius: 6px;
+      transition: background-color 0.12s ease;
     }
 
     .day-row:hover {
       background-color: var(--row-hover);
-      border-radius: 6px;
+    }
+
+    .day-wrapper.open .day-row {
+      background-color: var(--row-hover);
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
     }
 
     .day-name {
@@ -210,7 +224,100 @@
       font-size: 0.8rem;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
-      min-width: 68px;
+      min-width: 66px;
+    }
+
+    .chevron {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-align: center;
+      transition: transform 0.2s ease;
+    }
+
+    .day-wrapper.open .chevron {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    /* Tuntiennuste */
+    .hourly-panel {
+      display: none;
+      background-color: var(--hourly-bg);
+      border-top: 1px dashed var(--border);
+      padding: 6px 10px 10px;
+      margin-bottom: 6px;
+      border-radius: 0 0 8px 8px;
+    }
+
+    .day-wrapper.open .hourly-panel {
+      display: block;
+    }
+
+    .hourly-row {
+      display: grid;
+      grid-template-columns: 48px 1fr auto auto;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 4px;
+      border-bottom: 1px solid #eef2f6;
+      font-size: 0.83rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hourly-row:last-child {
+      border-bottom: none;
+    }
+
+    .hourly-row.past-hour {
+      opacity: 0.5;
+    }
+
+    .hourly-time {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .hourly-weather {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .hourly-icon {
+      font-size: 1.05rem;
+      flex-shrink: 0;
+    }
+
+    .hourly-desc {
+      color: var(--muted);
+      font-size: 0.8rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hourly-temp {
+      font-weight: 700;
+      text-align: right;
+      min-width: 34px;
+    }
+
+    .hourly-temp.above-zero {
+      color: var(--warm);
+    }
+
+    .hourly-temp.below-zero {
+      color: var(--cold);
+    }
+
+    .hourly-meta {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      color: var(--muted);
+      font-size: 0.78rem;
+      min-width: 98px;
     }
 
     .status {
@@ -233,12 +340,19 @@
 
     @media (max-width: 480px) {
       .day-row {
-        grid-template-columns: 92px 1fr auto auto;
+        grid-template-columns: 86px 1fr auto auto 16px;
         gap: 6px;
         padding: 9px 2px;
       }
       .weather-desc {
         display: none;
+      }
+      .hourly-panel {
+        padding: 6px;
+      }
+      .hourly-meta {
+        min-width: 86px;
+        gap: 6px;
       }
     }
   </style>
@@ -248,7 +362,7 @@
     <header>
       <div>
         <h1>10 päivän sääennuste</h1>
-        <p class="subtitle">Etelä-Haaga (Helsinki) &amp; Myllykylä (Sammatti)</p>
+        <p class="subtitle">Etelä-Haaga (Helsinki) &amp; Myllykylä (Sammatti) · Klikkaa päivää nähdäksesi tuntiennusteen</p>
       </div>
       <div class="controls">
         <span class="updated" id="updated-time">Haetaan tietoja...</span>
@@ -347,15 +461,37 @@
       return { label: WEEKDAYS[date.getDay()], sub: dateFormatted };
     }
 
+    function groupHourlyByDate(hourly) {
+      const grouped = {};
+      for (let i = 0; i < hourly.time.length; i++) {
+        const [datePart, timePart] = hourly.time[i].split("T");
+        if (!grouped[datePart]) grouped[datePart] = [];
+        grouped[datePart].push({
+          time: timePart,
+          temp: hourly.temperature_2m[i],
+          code: hourly.weather_code[i],
+          precip: hourly.precipitation[i],
+          wind: hourly.wind_speed_10m[i]
+        });
+      }
+      return grouped;
+    }
+
+    function toggleDay(rowEl) {
+      const wrapper = rowEl.closest(".day-wrapper");
+      wrapper.classList.toggle("open");
+    }
+
     async function fetchLocationWeather(loc) {
       const card = document.getElementById(loc.id);
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max&wind_speed_unit=ms&timezone=Europe%2FHelsinki&forecast_days=10`;
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max&hourly=temperature_2m,weather_code,precipitation,wind_speed_10m&wind_speed_unit=ms&timezone=Europe%2FHelsinki&forecast_days=10`;
 
       try {
         const response = await fetch(url);
         if (!response.ok) throw new Error("Verkkovirhe");
         const data = await response.json();
-        renderForecast(card, loc, data.daily);
+        const hourlyByDate = groupHourlyByDate(data.hourly);
+        renderForecast(card, loc, data.daily, hourlyByDate);
       } catch (err) {
         card.innerHTML = `
           <div class="card-header">
@@ -367,35 +503,71 @@
       }
     }
 
-    function renderForecast(card, loc, daily) {
-      let rowsHtml = "";
+    function renderHourlyRows(hours, isToday) {
+      const currentHour = new Date().getHours();
+
+      return hours.map(h => {
+        const weather = getWeatherInfo(h.code);
+        const tempClass = h.temp > 0 ? "above-zero" : "below-zero";
+        const precip = (h.precip ?? 0).toFixed(1).replace(".", ",");
+        const wind = Math.round(h.wind ?? 0);
+        const hourNum = parseInt(h.time.split(":")[0], 10);
+        const pastClass = isToday && hourNum < currentHour ? "past-hour" : "";
+
+        return `
+          <div class="hourly-row ${pastClass}">
+            <span class="hourly-time">${h.time}</span>
+            <div class="hourly-weather" title="${weather.text}">
+              <span class="hourly-icon">${weather.icon}</span>
+              <span class="hourly-desc">${weather.text}</span>
+            </div>
+            <span class="hourly-temp ${tempClass}">${formatTemp(h.temp)}</span>
+            <div class="hourly-meta">
+              <span>💧 ${precip} mm</span>
+              <span>💨 ${wind} m/s</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderForecast(card, loc, daily, hourlyByDate) {
+      let daysHtml = "";
 
       for (let i = 0; i < daily.time.length; i++) {
-        const dateInfo = formatDateFi(daily.time[i], i);
+        const dateStr = daily.time[i];
+        const dateInfo = formatDateFi(dateStr, i);
         const weather = getWeatherInfo(daily.weather_code[i]);
         const maxTemp = daily.temperature_2m_max[i];
         const minTemp = daily.temperature_2m_min[i];
         const precip = daily.precipitation_sum[i].toFixed(1).replace(".", ",");
         const wind = Math.round(daily.wind_speed_10m_max[i]);
         const tempClass = maxTemp > 0 ? "above-zero" : "below-zero";
+        const hours = hourlyByDate[dateStr] || [];
 
-        rowsHtml += `
-          <div class="day-row">
-            <div>
-              <span class="day-name">${dateInfo.label}</span>
-              <span class="day-date">${dateInfo.sub}</span>
+        daysHtml += `
+          <div class="day-wrapper">
+            <div class="day-row" onclick="toggleDay(this)" role="button" tabindex="0" aria-expanded="false">
+              <div>
+                <span class="day-name">${dateInfo.label}</span>
+                <span class="day-date">${dateInfo.sub}</span>
+              </div>
+              <div class="weather-info" title="${weather.text}">
+                <span class="weather-icon">${weather.icon}</span>
+                <span class="weather-desc">${weather.text}</span>
+              </div>
+              <div class="temps">
+                <span class="temp-max ${tempClass}">${formatTemp(maxTemp)}</span>
+                <span class="temp-min">/ ${formatTemp(minTemp)}</span>
+              </div>
+              <div class="details">
+                <span>💧 ${precip} mm</span>
+                <span>💨 ${wind} m/s</span>
+              </div>
+              <span class="chevron">▼</span>
             </div>
-            <div class="weather-info" title="${weather.text}">
-              <span class="weather-icon">${weather.icon}</span>
-              <span class="weather-desc">${weather.text}</span>
-            </div>
-            <div class="temps">
-              <span class="temp-max ${tempClass}">${formatTemp(maxTemp)}</span>
-              <span class="temp-min">/ ${formatTemp(minTemp)}</span>
-            </div>
-            <div class="details">
-              <span>💧 ${precip} mm</span>
-              <span>💨 ${wind} m/s</span>
+            <div class="hourly-panel">
+              ${renderHourlyRows(hours, i === 0)}
             </div>
           </div>
         `;
@@ -407,7 +579,7 @@
           <span class="coords">${loc.lat.toFixed(3)}°N, ${loc.lon.toFixed(3)}°E</span>
         </div>
         <div class="forecast-list">
-          ${rowsHtml}
+          ${daysHtml}
         </div>
       `;
     }
