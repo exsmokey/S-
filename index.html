@@ -417,10 +417,12 @@
       .mobile-tabs {
         display: flex;
       }
-      .grid[data-mobile-view="etela-haaga"] .loc-sammatti {
+      .grid[data-mobile-view="etela-haaga"] .loc-sammatti,
+      .badges-bar[data-mobile-view="etela-haaga"] .loc-sammatti {
         display: none;
       }
-      .grid[data-mobile-view="sammatti"] .loc-etela-haaga {
+      .grid[data-mobile-view="sammatti"] .loc-etela-haaga,
+      .badges-bar[data-mobile-view="sammatti"] .loc-etela-haaga {
         display: none;
       }
     }
@@ -1044,8 +1046,8 @@
 
       <div id="warnings-container" class="hidden"></div>
 
-      <div class="badges-bar" id="location-badges">
-        <div class="stat-badge coldest-badge" id="badge-etela-haaga-min-temp" role="button" tabindex="0" title="Klikkaa avataksesi Etelä-Haagan kylmimmän päivän tuntiennusteen">
+      <div class="badges-bar" id="location-badges" data-mobile-view="etela-haaga">
+        <div class="stat-badge coldest-badge loc-etela-haaga" id="badge-etela-haaga-min-temp" role="button" tabindex="0" title="Klikkaa avataksesi Etelä-Haagan kylmimmän päivän tuntiennusteen">
           <div class="badge-left">
             <span class="badge-label">🌡️ Etelä-Haaga alin</span>
             <span class="badge-sub" id="badge-etela-haaga-min-sub">Ladataan...</span>
@@ -1056,7 +1058,7 @@
           </div>
         </div>
 
-        <div class="stat-badge precip-badge" id="badge-etela-haaga-max-rain" role="button" tabindex="0" title="Klikkaa avataksesi Etelä-Haagan sateisimman päivän tuntiennusteen">
+        <div class="stat-badge precip-badge loc-etela-haaga" id="badge-etela-haaga-max-rain" role="button" tabindex="0" title="Klikkaa avataksesi Etelä-Haagan sateisimman päivän tuntiennusteen">
           <div class="badge-left">
             <span class="badge-label">💧 Etelä-Haaga sade</span>
             <span class="badge-sub" id="badge-etela-haaga-rain-sub">Ladataan...</span>
@@ -1067,7 +1069,7 @@
           </div>
         </div>
 
-        <div class="stat-badge coldest-badge" id="badge-sammatti-min-temp" role="button" tabindex="0" title="Klikkaa avataksesi Sammatin kylmimmän päivän tuntiennusteen">
+        <div class="stat-badge coldest-badge loc-sammatti" id="badge-sammatti-min-temp" role="button" tabindex="0" title="Klikkaa avataksesi Sammatin kylmimmän päivän tuntiennusteen">
           <div class="badge-left">
             <span class="badge-label">🌡️ Sammatti alin</span>
             <span class="badge-sub" id="badge-sammatti-min-sub">Ladataan...</span>
@@ -1078,7 +1080,7 @@
           </div>
         </div>
 
-        <div class="stat-badge precip-badge" id="badge-sammatti-max-rain" role="button" tabindex="0" title="Klikkaa avataksesi Sammatin sateisimman päivän tuntiennusteen">
+        <div class="stat-badge precip-badge loc-sammatti" id="badge-sammatti-max-rain" role="button" tabindex="0" title="Klikkaa avataksesi Sammatin sateisimman päivän tuntiennusteen">
           <div class="badge-left">
             <span class="badge-label">💧 Sammatti sade</span>
             <span class="badge-sub" id="badge-sammatti-rain-sub">Ladataan...</span>
@@ -1478,8 +1480,10 @@
       activeLocationKey = tabKey;
       const forecastGrid = document.getElementById("weather-grid");
       const obsGrid = document.getElementById("obs-grid");
+      const badgesBar = document.getElementById("location-badges");
       forecastGrid.setAttribute("data-mobile-view", tabKey);
       obsGrid.setAttribute("data-mobile-view", tabKey);
+      if (badgesBar) badgesBar.setAttribute("data-mobile-view", tabKey);
 
       document.querySelectorAll(".tab-btn").forEach(btn => {
         btn.classList.toggle("active", btn.getAttribute("data-tab") === tabKey);
